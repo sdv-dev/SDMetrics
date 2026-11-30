@@ -98,6 +98,38 @@ class TestDCRBaselineProtection:
         assert result['median_DCR_to_real_data']['random_data_baseline'] == mock_value
 
     @patch(
+        'sdmetrics.single_table.privacy.dcr_baseline_protection.DCRBaselineProtection._generate_random_data'
+    )
+    @patch('sdmetrics.single_table.privacy.dcr_baseline_protection.calculate_dcr')
+    def test_compute_breakdown_subsample_keeps_full_real_reference(
+        self, mock_calculate_dcr, mock_random_data, test_data
+    ):
+        """Test that subsampling only affects the synthetic side, not the real reference.
+
+        Non-regression test for https://github.com/sdv-dev/SDMetrics/issues/934: subsampling the
+        real data as well was biasing the DCR scores upward and hiding memorized rows.
+        """
+        # Setup
+        real_data, synthetic_data, metadata = test_data
+        num_rows_subsample = 5
+        mock_random_data.return_value = pd.DataFrame({'num_col': np.arange(50)})
+        mock_calculate_dcr.side_effect = [
+            pd.Series(np.zeros(num_rows_subsample)),
+            pd.Series(np.zeros(num_rows_subsample)),
+        ]
+
+        # Run
+        DCRBaselineProtection.compute_breakdown(
+            real_data, synthetic_data, metadata, 'table', num_rows_subsample, 1
+        )
+
+        # Assert
+        assert mock_calculate_dcr.call_count == 2
+        for call in mock_calculate_dcr.call_args_list:
+            assert call.kwargs['reference_dataset'] is real_data
+            assert len(call.kwargs['dataset']) == num_rows_subsample
+
+    @patch(
         'sdmetrics.single_table.privacy.dcr_baseline_protection.DCRBaselineProtection.compute_breakdown'
     )
     def test_compute(self, mock_compute_breakdown, test_data):
