@@ -117,6 +117,36 @@ class TestDCROverfittingProtection:
         assert result['synthetic_data_percentages']['closer_to_training'] == 0.5
         assert result['synthetic_data_percentages']['closer_to_holdout'] == 0.5
 
+    @patch('sdmetrics.single_table.privacy.dcr_overfitting_protection.calculate_dcr')
+    def test_compute_breakdown_subsample_keeps_full_real_reference(
+        self, mock_calculate_dcr, test_data
+    ):
+        """Test that subsampling only affects the synthetic side, not the real reference sets.
+
+        Non-regression test for https://github.com/sdv-dev/SDMetrics/issues/934: subsampling the
+        real training and validation data as well was biasing the score upward and hiding
+        memorized rows.
+        """
+        # Setup
+        train_data, holdout_data, synthetic_data, metadata = test_data
+        num_rows_subsample = 5
+        mock_calculate_dcr.side_effect = [
+            pd.Series(np.zeros(num_rows_subsample)),
+            pd.Series(np.zeros(num_rows_subsample)),
+        ]
+
+        # Run
+        DCROverfittingProtection.compute_breakdown(
+            train_data, synthetic_data, holdout_data, metadata, 'table', num_rows_subsample, 1
+        )
+
+        # Assert
+        assert mock_calculate_dcr.call_count == 2
+        assert mock_calculate_dcr.call_args_list[0].kwargs['reference_dataset'] is train_data
+        assert mock_calculate_dcr.call_args_list[1].kwargs['reference_dataset'] is holdout_data
+        for call in mock_calculate_dcr.call_args_list:
+            assert len(call.kwargs['dataset']) == num_rows_subsample
+
     @patch(
         'sdmetrics.single_table.privacy.dcr_overfitting_protection.DCROverfittingProtection.compute_breakdown'
     )

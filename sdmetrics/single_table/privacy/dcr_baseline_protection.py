@@ -80,6 +80,8 @@ class DCRBaselineProtection(SingleTableMetric):
                 The number of synthetic data rows to subsample from the synthetic data.
                 This is used to increase the speed of the computation, if the dataset is large.
                 Defaults to None which means no subsampling will be done.
+                The real data is always used in full as the reference set, so that subsampling
+                does not bias the score.
             num_iterations (int):
                 The number of iterations to perform when subsampling.
                 The final score will be the average of all iterations. Default is 1 iteration.
@@ -109,20 +111,18 @@ class DCRBaselineProtection(SingleTableMetric):
         for _ in range(num_iterations):
             synthetic_sample = synthetic_data
             random_sample = random_data
-            real_sample = real_data
             if num_rows_subsample is not None:
                 synthetic_sample = synthetic_data.sample(n=num_rows_subsample)
                 random_sample = random_data.sample(n=num_rows_subsample)
-                real_sample = real_data.sample(n=num_rows_subsample)
 
             dcr_real = calculate_dcr(
-                reference_dataset=real_sample,
+                reference_dataset=real_data,
                 dataset=synthetic_sample,
                 metadata=metadata,
                 chunk_size=cls.CHUNK_SIZE,
             )
             dcr_random = calculate_dcr(
-                reference_dataset=real_sample,
+                reference_dataset=real_data,
                 dataset=random_sample,
                 metadata=metadata,
                 chunk_size=cls.CHUNK_SIZE,

@@ -97,6 +97,8 @@ class DCROverfittingProtection(SingleTableMetric):
                 The number of synthetic data rows to subsample from the synthetic data.
                 This is used to increase the speed of the computation, if the dataset is large.
                 Defaults to None which means no subsampling will be done.
+                The real training and validation data are always used in full as the reference
+                sets, so that subsampling does not bias the score.
             num_iterations (int):
                 The number of iterations to perform when subsampling.
                 The final score will be the average of all iterations. Default is 1 iteration.
@@ -122,21 +124,17 @@ class DCROverfittingProtection(SingleTableMetric):
         sum_percent_close_to_random = 0
         for _ in range(num_iterations):
             synthetic_sample = synthetic_data
-            real_training_sample = real_training_data
-            real_validation_sample = real_validation_data
             if num_rows_subsample is not None:
                 synthetic_sample = synthetic_data.sample(n=num_rows_subsample)
-                real_training_sample = real_training_data.sample(n=num_rows_subsample)
-                real_validation_sample = real_validation_data.sample(n=num_rows_subsample)
 
             dcr_real = calculate_dcr(
-                reference_dataset=real_training_sample,
+                reference_dataset=real_training_data,
                 dataset=synthetic_sample,
                 metadata=metadata,
                 chunk_size=cls.CHUNK_SIZE,
             )
             dcr_holdout = calculate_dcr(
-                reference_dataset=real_validation_sample,
+                reference_dataset=real_validation_data,
                 dataset=synthetic_sample,
                 metadata=metadata,
                 chunk_size=cls.CHUNK_SIZE,
