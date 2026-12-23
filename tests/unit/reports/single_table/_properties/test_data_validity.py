@@ -383,3 +383,26 @@ class TestDataValidity:
         assert list(result['Column']) == expected_columns
         expected_metrics = ['BoundaryAdherence', 'CategoryAdherence']
         assert list(result['Metric']) == expected_metrics
+
+    def test__generate_details_composite_key_progress_bar(self):
+        """Test that a composite primary key does not add progress bar iterations."""
+        # Setup
+        data = pd.DataFrame({'key_a': [1, 1, 2], 'key_b': [1, 2, 1], 'value': [1, 2, 3]})
+        metadata = {
+            'primary_key': ['key_a', 'key_b'],
+            'columns': {
+                'key_a': {'sdtype': 'id'},
+                'key_b': {'sdtype': 'id'},
+                'value': {'sdtype': 'numerical'},
+            },
+        }
+        progress_bar = Mock()
+        data_validity_property = DataValidity()
+
+        # Run
+        result = data_validity_property._generate_details(data, data, metadata, progress_bar)
+
+        # Assert
+        num_iterations = data_validity_property._get_num_iterations(metadata)
+        assert progress_bar.update.call_count == num_iterations
+        assert list(result['Metric']) == ['KeyUniqueness', 'BoundaryAdherence']
