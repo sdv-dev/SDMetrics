@@ -198,7 +198,8 @@ class DataValidity(BaseSingleTableProperty):
                 scores.append(column_score)
                 error_messages.append(error_message)
 
-            if progress_bar:
+            # A composite key is checked on top of the columns, so it does not count
+            if progress_bar and not isinstance(column_name, list):
                 progress_bar.update()
 
         result = pd.DataFrame({
