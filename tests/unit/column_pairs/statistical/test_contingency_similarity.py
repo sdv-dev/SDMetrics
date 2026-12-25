@@ -302,3 +302,22 @@ class TestContingencySimilarity:
 
         # Assert
         assert 0 <= result <= 1
+
+    def test_unused_categories_with_association_threshold(self):
+        """Unused levels must not introduce empty rows or columns in the association table."""
+        # Setup
+        real = pd.DataFrame({
+            'a': pd.Categorical(['a', 'a', 'b', 'b'], categories=['a', 'b', 'c']),
+            'b': pd.Categorical([1, 1, 2, 2], categories=[1, 2, 3]),
+        })
+        synthetic = real.copy()
+        synthetic.loc[0, 'b'] = 3
+
+        # Run
+        result = ContingencySimilarity.compute_breakdown(
+            real, synthetic, real_association_threshold=0.5
+        )
+
+        # Assert
+        np.testing.assert_allclose(result['real_association'], 1.0)
+        np.testing.assert_allclose(result['score'], 0.75)
