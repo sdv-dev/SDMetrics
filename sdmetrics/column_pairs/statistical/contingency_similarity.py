@@ -100,7 +100,7 @@ class ContingencySimilarity(ColumnPairsMetric):
                     real[column], synthetic[column], num_discrete_bins=num_discrete_bins
                 )
 
-        contingency_real_counts = real.groupby(list(columns), dropna=False).size()
+        contingency_real_counts = real.groupby(list(columns), dropna=False, observed=True).size()
 
         # Only compute real_association when threshold is set (for performance)
         real_association = np.nan
@@ -114,9 +114,8 @@ class ContingencySimilarity(ColumnPairsMetric):
                 return {'score': np.nan, 'real_association': real_association}
 
         contingency_real = contingency_real_counts / len(real)
-        contingency_synthetic = synthetic.groupby(list(columns), dropna=False).size() / len(
-            synthetic
-        )
+        synthetic_counts = synthetic.groupby(list(columns), dropna=False, observed=True).size()
+        contingency_synthetic = synthetic_counts / len(synthetic)
         combined_index = contingency_real.index.union(
             contingency_synthetic.index, sort=False
         ).drop_duplicates()
