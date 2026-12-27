@@ -7,6 +7,36 @@ from sdmetrics.column_pairs.statistical import ReferentialIntegrity
 
 
 class TestReferentialIntegrity:
+    @patch('sdmetrics.column_pairs.statistical.referential_integrity.LOGGER')
+    def test_compute_without_real_data(self, logger_mock):
+        """Score synthetic foreign keys without checking real data or excluding nulls."""
+        # Setup
+        primary_keys = pd.Series([1, 2], name='id')
+        foreign_keys = pd.Series([1, 2, 3, np.nan], name='parent_id')
+
+        # Run
+        score = ReferentialIntegrity.compute(
+            real_data=None, synthetic_data=(primary_keys, foreign_keys)
+        )
+
+        # Assert
+        assert score == 0.5
+        logger_mock.info.assert_not_called()
+
+    def test_compute_breakdown_without_real_data_composite_keys(self):
+        """Match complete synthetic key pairs when no real data is available."""
+        # Setup
+        primary_keys = pd.DataFrame({'id': [1, 2], 'type': ['A', 'B']})
+        foreign_keys = pd.DataFrame({'parent_id': [1, 1, 2], 'parent_type': ['A', 'B', 'B']})
+
+        # Run
+        result = ReferentialIntegrity.compute_breakdown(
+            real_data=None, synthetic_data=(primary_keys, foreign_keys)
+        )
+
+        # Assert
+        assert result == {'score': 2 / 3}
+
     def test_compute_breakdown_with_dataframes(self):
         """Test the ``compute_breakdown`` method with DataFrame inputs."""
         # Setup

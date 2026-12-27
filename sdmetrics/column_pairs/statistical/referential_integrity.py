@@ -61,10 +61,10 @@ class ReferentialIntegrity(ColumnPairsMetric):
         """Compute the score breakdown of the referential integrity metric.
 
         Args:
-            real_data (tuple):
-                A two-item tuple containing the real data (PK) followed by
-                the real data (FK). Each item can be a pandas.Series or
-                pandas.DataFrame.
+            real_data (tuple or None):
+                A primary key and foreign key pair of pandas.Series or pandas.DataFrame
+                objects. Pass ``None`` to skip the real data check and include null
+                synthetic foreign keys in the score.
             synthetic_data (tuple):
                 A two-item tuple containing the synthetic data (PK) followed
                 by the synthetic data (FK). Each item can be a pandas.Series or
@@ -72,27 +72,32 @@ class ReferentialIntegrity(ColumnPairsMetric):
 
         Returns:
             dict:
-                The score breakdown of the key uniqueness metric.
+                The referential integrity score for the synthetic data.
         """
-        real_pk_df, real_fk_df = cls._convert_to_dataframes(real_data)
         synth_pk_df, synth_fk_df = cls._convert_to_dataframes(synthetic_data)
-        pk_columns = list(real_pk_df.columns)
-        fk_columns = list(real_fk_df.columns)
+        if real_data is None:
+            pk_columns = list(synth_pk_df.columns)
+            fk_columns = list(synth_fk_df.columns)
+        else:
+            real_pk_df, real_fk_df = cls._convert_to_dataframes(real_data)
+            pk_columns = list(real_pk_df.columns)
+            fk_columns = list(real_fk_df.columns)
+
         indicator_name = cls._create_unique_name(cls.INDICATOR_NAME, pk_columns + fk_columns)
+        if real_data is not None:
+            real_merged = real_fk_df.merge(
+                real_pk_df.drop_duplicates(),
+                how='left',
+                left_on=fk_columns,
+                right_on=pk_columns,
+                indicator=indicator_name,
+            )
+            missing_parents = (real_merged[indicator_name] == 'left_only').any()
+            if missing_parents:
+                LOGGER.info("The real data has foreign keys that don't reference any primary key.")
 
-        real_merged = real_fk_df.merge(
-            real_pk_df.drop_duplicates(),
-            how='left',
-            left_on=fk_columns,
-            right_on=pk_columns,
-            indicator=indicator_name,
-        )
-        missing_parents = (real_merged[indicator_name] == 'left_only').any()
-        if missing_parents:
-            LOGGER.info("The real data has foreign keys that don't reference any primary key.")
-
-        if len(fk_columns) == 1 and pd.isna(real_fk_df[fk_columns[0]]).any():
-            synth_fk_df = synth_fk_df.dropna()
+            if len(fk_columns) == 1 and pd.isna(real_fk_df[fk_columns[0]]).any():
+                synth_fk_df = synth_fk_df.dropna()
 
         synth_merged = synth_fk_df.merge(
             synth_pk_df.drop_duplicates(),
@@ -110,10 +115,10 @@ class ReferentialIntegrity(ColumnPairsMetric):
         """Compute the referential integrity of two columns.
 
         Args:
-            real_data (tuple):
-                A two-item tuple containing the real data (PK) followed by
-                the real data (FK). Each item can be a pandas.Series or
-                pandas.DataFrame.
+            real_data (tuple or None):
+                A primary key and foreign key pair of pandas.Series or pandas.DataFrame
+                objects. Pass ``None`` to skip the real data check and include null
+                synthetic foreign keys in the score.
             synthetic_data (tuple):
                 A two-item tuple containing the synthetic data (PK) followed
                 by the synthetic data (FK). Each item can be a pandas.Series or
@@ -121,6 +126,6 @@ class ReferentialIntegrity(ColumnPairsMetric):
 
         Returns:
             float:
-                The key uniqueness of the two columns.
+                The fraction of synthetic foreign keys that reference a synthetic primary key.
         """
         return cls.compute_breakdown(real_data, synthetic_data)['score']
