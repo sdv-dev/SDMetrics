@@ -347,7 +347,6 @@ def test_unified_diagnostic_report_single_table_verbose_skips_relationship_valid
     assert list(report.get_properties()['Property']) == [
         'Data Validity',
         'Data Structure',
-        'Constraint Validity',
     ]
     assert report.get_score() == 1.0
 
@@ -792,7 +791,6 @@ def test_unified_diagnostic_report_multi_table_with_no_relationships_does_not_sk
         'Data Validity',
         'Data Structure',
         'Relationship Validity',
-        'Constraint Validity',
     ]
     assert pd.isna(
         properties.loc[properties['Property'] == 'Relationship Validity', 'Score'].iloc[0]
@@ -836,7 +834,7 @@ def test_unified_diagnostic_report_multi_table_verbose_with_constraints(capsys):
 
 @pytest.mark.parametrize('constraints', [None, []])
 def test_unified_diagnostic_report_without_constraints(constraints):
-    """Test the Constraint Validity score is NaN and ignored when there are no constraints."""
+    """Test Constraint Validity is omitted from properties when there are no constraints."""
     # Setup
     real_data, synthetic_data, metadata = load_multi_table_demo()
     expected_error = re.escape('No constraints were provided.')
@@ -853,9 +851,8 @@ def test_unified_diagnostic_report_without_constraints(constraints):
         'Data Validity',
         'Data Structure',
         'Relationship Validity',
-        'Constraint Validity',
     ]
-    assert pd.isna(properties.loc[properties['Property'] == 'Constraint Validity', 'Score'].iloc[0])
+    assert not properties['Score'].isna().any()
     assert report.get_score() == 1.0
 
 
