@@ -350,6 +350,37 @@ class TestBaseUnifiedReport:
         cardinality._compute_average.assert_not_called()
         intertable_trends._compute_average.assert_not_called()
 
+    def test_get_properties_skips_constraint_validity_without_constraints(self):
+        """Test ``get_properties`` skips Constraint Validity when it was skipped at generation."""
+        # Setup
+        base_report = BaseUnifiedReport()
+        base_report._check_report_generated = Mock()
+        base_report.report_info = {'num_tables': 2}
+        base_report._skipped_properties = {'Constraint Validity'}
+
+        data_validity = Mock()
+        data_validity._compute_average.return_value = 1.0
+
+        constraint_validity = Mock()
+        constraint_validity._compute_average.return_value = float('nan')
+
+        base_report._properties = {
+            'Data Validity': data_validity,
+            'Constraint Validity': constraint_validity,
+        }
+
+        expected_properties = pd.DataFrame({
+            'Property': ['Data Validity'],
+            'Score': [1.0],
+        })
+
+        # Run
+        properties = base_report.get_properties()
+
+        # Assert
+        pd.testing.assert_frame_equal(properties, expected_properties)
+        constraint_validity._compute_average.assert_not_called()
+
     def test__check_property_single_table_does_not_raise_for_available_property(self):
         """Test ``_check_property_single_table`` does not raise for available properties."""
         # Setup
