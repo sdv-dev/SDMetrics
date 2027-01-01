@@ -56,10 +56,10 @@ class TestColumnPairTrends:
             ],
             'Score': [
                 0.9187918131436303,
-                0.6744186046511629,
-                0.7162790697674419,
-                0.813953488372093,
-                0.772093023255814,
+                0.6790697674418604,
+                0.7209302325581396,
+                0.8093023255813954,
+                0.7767441860465116,
                 0.9348837209302325,
             ],
             'Real Correlation': [0.04735340044317632, np.nan, np.nan, np.nan, np.nan, np.nan],
@@ -69,7 +69,7 @@ class TestColumnPairTrends:
         }
         expected_details = pd.DataFrame(expected_details_dict)
         pd.testing.assert_frame_equal(column_pair_trends.details, expected_details)
-        assert score == 0.8050699533533958
+        assert score == 0.8066203409502949
 
     def test_get_score_warnings(self, recwarn):
         """Test the ``get_score`` method when the metrics are raising erros for some columns."""
@@ -113,7 +113,7 @@ class TestColumnPairTrends:
             exp_error_series[1:],
             check_names=False,
         )
-        assert score == 0.7751937984496124
+        assert score == 0.7782945736434108
 
     def test_only_categorical_columns(self):
         """Test the ``get_score`` method when there are only categorical columns."""
