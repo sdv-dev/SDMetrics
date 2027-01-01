@@ -103,7 +103,7 @@ class ColumnPairTrends(BaseSingleTableProperty):
 
         return column_result, bin_edges
 
-    def _get_processed_data(self, data, metadata):
+    def _get_processed_data(self, data, metadata, bin_edges_by_column=None):
         """Get the processed data for the property.
 
         Preprocess the data by converting datetime columns to numeric and
@@ -117,17 +117,20 @@ class ColumnPairTrends(BaseSingleTableProperty):
         """
         processed_data = data.copy()
         discretized_dict = {}
+        computed_edges = {}
 
         processed_data = self._convert_datetime_columns_to_numeric(processed_data, metadata)
 
         for column_name, column_meta in get_columns_from_metadata(metadata).items():
             column_sdtype = column_meta['sdtype']
             if column_sdtype in ['numerical', 'datetime']:
-                discretized_dict[column_name], _ = self._discretize_column(
-                    column_name, processed_data[column_name]
+                edges = None if bin_edges_by_column is None else bin_edges_by_column.get(column_name)
+                discretized_dict[column_name], edges = self._discretize_column(
+                    column_name, processed_data[column_name], bin_edges=edges
                 )
+                computed_edges[column_name] = edges
 
-        return processed_data, pd.DataFrame(discretized_dict, index=processed_data.index)
+        return processed_data, pd.DataFrame(discretized_dict, index=processed_data.index), computed_edges
 
     def _get_columns_data_and_metric(
         self,
@@ -292,9 +295,12 @@ class ColumnPairTrends(BaseSingleTableProperty):
                 Pairs of columns to calculate results for. If None, uses every combination of
                 pairs of columns in the metadata. Defaults to None.
         """
-        processed_real_data, discrete_real = self._get_processed_data(real_data, metadata)
-        processed_synthetic_data, discrete_synthetic = self._get_processed_data(
-            synthetic_data, metadata
+        processed_real_data, discrete_real, real_bin_edges = self._get_processed_data(
+            real_data, metadata
+        )
+        # Bin the synthetic columns on the real columns' edges, so bin k covers the same interval.
+        processed_synthetic_data, discrete_synthetic, _ = self._get_processed_data(
+            synthetic_data, metadata, bin_edges_by_column=real_bin_edges
         )
 
         column_names_1 = []

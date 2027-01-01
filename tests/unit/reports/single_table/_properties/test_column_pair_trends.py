@@ -86,7 +86,7 @@ class TestColumnPairTrends:
 
         # Run
         cpt_property = ColumnPairTrends()
-        processed_data, discrete_data = cpt_property._get_processed_data(data, metadata)
+        processed_data, discrete_data, _ = cpt_property._get_processed_data(data, metadata)
 
         # Assert
         expected_datetime = pd.to_numeric(
@@ -133,7 +133,7 @@ class TestColumnPairTrends:
 
         # Run
         cpt_property = ColumnPairTrends()
-        processed_data, discrete_data = cpt_property._get_processed_data(data, metadata)
+        processed_data, discrete_data, _ = cpt_property._get_processed_data(data, metadata)
 
         # Assert
         expected_datetime = pd.to_numeric(pd.to_datetime(['2020-01-01', None, '2020-01-03']))
@@ -660,3 +660,22 @@ class TestColumnPairTrends:
         assert fig.layout.coloraxis2.cmin == -1
         assert fig.layout.coloraxis2.cmax == 1
         assert fig.layout.coloraxis2.colorbar.y == 0.2
+
+
+def test_column_pair_trends_bins_synthetic_data_on_real_edges():
+    """Synthetic numerical columns use the bin edges computed from the real column."""
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=5_000)
+    real = pd.DataFrame({'x': x, 'c': np.where(x < -0.43, 'low', np.where(x < 0.43, 'mid', 'high'))})
+    synthetic = real.copy()
+    synthetic.loc[real['x'].idxmax(), 'x'] = real['x'].nlargest(2).iloc[1]
+    metadata = {
+        'columns': {
+            'x': {'sdtype': 'numerical'},
+            'c': {'sdtype': 'categorical'},
+        }
+    }
+
+    score = ColumnPairTrends().get_score(real, synthetic, metadata)
+
+    assert score > 0.999
